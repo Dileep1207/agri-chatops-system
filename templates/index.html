@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriChatOps | Smart Farm Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a2218;
+      --glass: rgba(0,180,100,0.08);
+      --glass-border: rgba(0,180,100,0.15);
+      --green: #00c853;
+      --lime: #76ff03;
+      --muted: #7eab8a;
+      --text: #ffffff;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; height:100vh; overflow:hidden; position:relative; }
+
+    .bg-orbs { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+    .orb { position:absolute; border-radius:50%; filter:blur(120px); opacity:0.25; animation:drift 18s ease-in-out infinite alternate; }
+    .orb-1 { background:#00c853; width:600px; height:600px; top:-200px; left:-100px; }
+    .orb-2 { background:#1b5e20; width:500px; height:500px; bottom:-150px; right:-100px; }
+    .orb-3 { background:#76ff03; width:300px; height:300px; top:40%; left:40%; }
+    @keyframes drift { from{transform:translate(0,0) scale(1)} to{transform:translate(40px,30px) scale(1.08)} }
+
+    .grid-overlay {
+      position:fixed; inset:0; z-index:0; pointer-events:none;
+      background-image: linear-gradient(rgba(0,200,80,0.04) 1px,transparent 1px), linear-gradient(90deg,rgba(0,200,80,0.04) 1px,transparent 1px);
+      background-size:48px 48px;
+    }
+
+    .glass { background:var(--glass); backdrop-filter:blur(24px) saturate(180%); border:1px solid var(--glass-border); border-radius:20px; position:relative; overflow:hidden; }
+    .glass::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,0.05) 0%,transparent 60%); pointer-events:none; border-radius:inherit; }
+
+    .glass-card { background:rgba(255,255,255,0.03); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.07); border-radius:16px; position:relative; overflow:hidden; transition:border-color 0.3s,box-shadow 0.3s; }
+    .glass-card:hover { border-color:rgba(0,200,80,0.3); box-shadow:0 0 30px rgba(0,200,80,0.12); }
+    .glass-card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(0,200,80,0.5),transparent); pointer-events:none; }
+
+    .layout { display:grid; grid-template-columns:240px 1fr; height:100vh; gap:16px; padding:16px; position:relative; z-index:1; }
+
+    /* Sidebar */
+    .sidebar { display:flex; flex-direction:column; gap:0; padding:24px 16px; }
+    .logo-area { display:flex; align-items:center; gap:12px; padding:4px 8px 28px; border-bottom:1px solid var(--glass-border); margin-bottom:24px; }
+    .logo-icon { width:40px; height:40px; background:linear-gradient(135deg,#00c853,#76ff03); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; box-shadow:0 0 25px rgba(0,200,80,0.6); flex-shrink:0; }
+    .logo-text { font-family:'Syne',sans-serif; font-size:18px; font-weight:800; background:linear-gradient(135deg,#76ff03,#00c853); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:-0.5px; }
+    .logo-sub { font-size:10px; color:var(--muted); font-family:'JetBrains Mono',monospace; letter-spacing:1px; }
+    .nav-label { font-size:9px; font-weight:600; letter-spacing:2px; color:var(--muted); text-transform:uppercase; padding:0 8px; margin-bottom:8px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; cursor:pointer; transition:all 0.2s; font-size:13px; font-weight:500; color:var(--muted); text-decoration:none; margin-bottom:2px; border:1px solid transparent; }
+    .nav-item:hover { color:var(--text); background:rgba(0,200,80,0.07); }
+    .nav-item.active { background:rgba(0,200,80,0.15); color:#76ff03; border-color:rgba(0,200,80,0.25); }
+    .status-dot { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation:pulse-dot 2s ease-in-out infinite; margin-left:auto; }
+    @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .sidebar-footer { margin-top:auto; padding-top:16px; border-top:1px solid var(--glass-border); }
+    .disconnect-btn { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; cursor:pointer; font-size:13px; font-weight:500; color:rgba(0,200,80,0.7); transition:all 0.2s; text-decoration:none; width:100%; border:none; background:none; }
+    .disconnect-btn:hover { background:rgba(239,68,68,0.1); color:#ff5252; }
+
+    /* Main */
+    .main { display:flex; flex-direction:column; gap:14px; overflow:hidden; }
+
+    /* Topbar */
+    .topbar { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; flex-shrink:0; }
+    .topbar-left h1 { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; letter-spacing:-0.5px; background:linear-gradient(135deg,#fff 40%,#94a3b8); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .topbar-left p { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-top:2px; }
+    .nodes-badge { display:flex; align-items:center; gap:8px; padding:8px 16px; background:rgba(0,200,80,0.1); border:1px solid rgba(0,200,80,0.3); border-radius:100px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; color:#76ff03; letter-spacing:1px; }
+    .nodes-badge .ping { width:8px; height:8px; border-radius:50%; background:#00c853; box-shadow:0 0 8px #00c853; animation:pulse-dot 1.5s ease-in-out infinite; }
+
+    /* Panel container */
+    .panel-container { flex:1; overflow:hidden; position:relative; }
+    .panel { display:none; flex-direction:column; gap:14px; height:100%; overflow-y:auto; }
+    .panel.active { display:flex; }
+    .panel::-webkit-scrollbar { width:3px; }
+    .panel::-webkit-scrollbar-thumb { background:rgba(0,200,80,0.2); border-radius:10px; }
+
+    /* Stats */
+    .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; flex-shrink:0; }
+    .stat-card { padding:20px 22px; }
+    .stat-label { font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
+    .stat-value { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; letter-spacing:-1px; line-height:1; }
+    .stat-value.green { color:#76ff03; }
+    .stat-value.sky   { color:#29b6f6; }
+    .stat-value.earth { color:#ffcc02; }
+    .stat-sub { font-size:11px; color:var(--muted); margin-top:6px; font-family:'JetBrains Mono',monospace; }
+
+    /* Middle row */
+    .middle-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; flex-shrink:0; }
+    .pred-header { display:flex; align-items:center; justify-content:space-between; padding:16px 18px 12px; border-bottom:1px solid var(--glass-border); }
+    .pred-title { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; display:flex; align-items:center; gap:8px; }
+    .pred-time { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); }
+    .pred-body { padding:12px 18px; display:flex; flex-direction:column; gap:8px; }
+    .service-row { display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:10px; transition:all 0.3s; }
+    .service-row:hover { background:rgba(255,255,255,0.04); }
+    .service-name { font-size:12px; font-weight:600; width:100px; flex-shrink:0; }
+    .risk-bar-wrap { flex:1; height:6px; background:rgba(255,255,255,0.07); border-radius:100px; overflow:hidden; }
+    .risk-bar-fill { height:100%; border-radius:100px; transition:width 1s ease; }
+    .risk-pct { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; width:34px; text-align:right; flex-shrink:0; }
+    .risk-action { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); width:75px; text-align:right; flex-shrink:0; }
+    .res-header { display:flex; align-items:center; justify-content:space-between; padding:16px 18px 12px; border-bottom:1px solid var(--glass-border); }
+    .res-title { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; }
+    .res-body { padding:14px 18px; display:flex; flex-direction:column; gap:12px; }
+    .res-row { display:flex; flex-direction:column; gap:6px; }
+    .res-row-top { display:flex; justify-content:space-between; align-items:center; }
+    .res-row-label { font-size:11px; font-weight:500; color:var(--muted); }
+    .res-row-val { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; }
+    .res-track { height:5px; background:rgba(255,255,255,0.06); border-radius:100px; overflow:hidden; }
+    .res-fill { height:100%; border-radius:100px; transition:width 1.5s ease; }
+
+    /* Terminal */
+    .terminal-wrap { flex:1; display:flex; flex-direction:column; min-height:180px; }
+    .terminal-header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px 12px; border-bottom:1px solid var(--glass-border); flex-shrink:0; }
+    .term-dots { display:flex; gap:5px; }
+    .term-dot { width:9px; height:9px; border-radius:50%; }
+    .dot-red{background:#ef4444} .dot-yellow{background:#f59e0b} .dot-green{background:#10b981}
+    .log-area { flex:1; overflow-y:auto; padding:14px 18px; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.7; display:flex; flex-direction:column; gap:2px; min-height:0; }
+    .log-area::-webkit-scrollbar { width:3px; }
+    .log-area::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.1); border-radius:10px; }
+    .log-line { display:flex; gap:14px; animation:fadeSlide 0.3s ease; }
+    @keyframes fadeSlide { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    .log-time { color:#334155; flex-shrink:0; font-size:11px; }
+    .log-prompt { color:#00c853; flex-shrink:0; }
+    .log-msg { color:#94a3b8; white-space:pre-wrap; }
+    .log-msg.success{color:#34d399} .log-msg.error{color:#f87171} .log-msg.warn{color:#fbbf24} .log-msg.info{color:#60a5fa;font-style:italic} .log-msg.system{color:#a78bfa}
+    .cmd-bar { display:flex; align-items:center; gap:10px; padding:12px 16px; border-top:1px solid var(--glass-border); background:rgba(0,0,0,0.2); flex-shrink:0; }
+    .cmd-prompt { font-family:'JetBrains Mono',monospace; font-size:13px; color:#00c853; flex-shrink:0; }
+    .cmd-input { flex:1; background:none; border:none; outline:none; font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--text); caret-color:#00c853; }
+    .cmd-input::placeholder { color:#334155; }
+
+    /* ── ANALYTICS PANEL ── */
+    .analytics-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+    .chart-card { padding:20px; }
+    .chart-title { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+    .bar-chart { display:flex; align-items:flex-end; gap:8px; height:100px; }
+    .bar-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .bar { width:100%; border-radius:6px 6px 0 0; transition:height 1s ease; min-height:4px; }
+    .bar-label { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--muted); }
+    .bar-val { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--text); }
+    .line-chart { position:relative; height:100px; }
+    .line-chart svg { width:100%; height:100%; }
+    .analytics-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+    .a-stat { padding:16px; text-align:center; }
+    .a-stat-val { font-family:'Syne',sans-serif; font-size:24px; font-weight:800; }
+    .a-stat-label { font-size:10px; color:var(--muted); font-family:'JetBrains Mono',monospace; letter-spacing:1px; margin-top:4px; }
+
+    /* ── CROP MONITOR PANEL ── */
+    .crop-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+    .crop-card { padding:20px; }
+    .crop-icon { font-size:32px; margin-bottom:10px; }
+    .crop-name { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; margin-bottom:4px; }
+    .crop-status { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:1px; padding:3px 10px; border-radius:100px; display:inline-block; margin-bottom:12px; }
+    .status-good { background:rgba(0,200,80,0.15); color:#00c853; border:1px solid rgba(0,200,80,0.3); }
+    .status-warn { background:rgba(255,193,7,0.15); color:#ffcc02; border:1px solid rgba(255,193,7,0.3); }
+    .status-bad  { background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); }
+    .crop-detail { font-size:11px; color:var(--muted); line-height:1.8; font-family:'JetBrains Mono',monospace; }
+    .crop-detail span { color:var(--text); }
+    .zone-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:4px; }
+    .zone-card { padding:16px; text-align:center; cursor:pointer; transition:all 0.2s; }
+    .zone-card:hover { border-color:rgba(0,200,80,0.4); }
+    .zone-num { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; color:#76ff03; }
+    .zone-label { font-size:10px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-top:4px; }
+    .zone-active { background:rgba(0,200,80,0.1); border-color:rgba(0,200,80,0.3) !important; }
+
+    /* ── SETTINGS PANEL ── */
+    .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .settings-section { padding:20px; }
+    .settings-title { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:8px; color:#76ff03; }
+    .setting-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+    .setting-row:last-child { border-bottom:none; }
+    .setting-label { font-size:12px; color:var(--text); }
+    .setting-sub { font-size:10px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-top:2px; }
+    .toggle { width:40px; height:22px; background:rgba(255,255,255,0.1); border-radius:100px; position:relative; cursor:pointer; transition:background 0.3s; border:none; }
+    .toggle.on { background:rgba(0,200,80,0.5); }
+    .toggle::after { content:''; position:absolute; width:16px; height:16px; background:white; border-radius:50%; top:3px; left:3px; transition:transform 0.3s; }
+    .toggle.on::after { transform:translateX(18px); }
+    .input-field { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:6px 12px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12px; outline:none; width:120px; }
+    .input-field:focus { border-color:rgba(0,200,80,0.4); }
+    .save-btn { padding:8px 20px; background:linear-gradient(135deg,#00c853,#76ff03); border:none; border-radius:8px; color:#0a2218; font-family:'Syne',sans-serif; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.2s; }
+    .save-btn:hover { box-shadow:0 4px 20px rgba(0,200,80,0.4); transform:translateY(-1px); }
+
+    .slide-up { animation:slideUp 0.4s ease forwards; opacity:0; transform:translateY(12px); }
+    @keyframes slideUp { to{opacity:1;transform:translateY(0)} }
+    [style*="animation-delay"] { animation-fill-mode:both; }
+  </style>
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+<div class="grid-overlay"></div>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="glass sidebar slide-up" style="animation-delay:0.05s">
+    <div class="logo-area">
+      <div class="logo-icon">🌾</div>
+      <div>
+        <div class="logo-text">AgriChatOps</div>
+        <div class="logo-sub">v1.0 · SMART FARM</div>
+      </div>
+    </div>
+
+    <div class="nav-label">Main Menu</div>
+
+    <a class="nav-item active" onclick="switchPanel('dashboard', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard <span class="status-dot"></span>
+    </a>
+    <a class="nav-item" onclick="switchPanel('analytics', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+      Analytics
+    </a>
+    <a class="nav-item" onclick="switchPanel('cropmonitor', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      Crop Monitor
+    </a>
+    <a class="nav-item" onclick="switchPanel('settings', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </a>
+
+    <div class="sidebar-footer">
+      <a href="/logout" class="disconnect-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Disconnect
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- Topbar -->
+    <div class="glass topbar slide-up" style="animation-delay:0.1s">
+      <div class="topbar-left">
+        <h1 id="panel-title">🌱 Farm Control Center</h1>
+        <p id="panel-sub">AgriChatOps · Smart Agriculture Infrastructure</p>
+      </div>
+      <div class="nodes-badge">
+        <span class="ping"></span>
+        All Sensors Online
+      </div>
+    </div>
+
+    <!-- Panel Container -->
+    <div class="panel-container">
+
+      <!-- ══ DASHBOARD PANEL ══ -->
+      <div class="panel active" id="panel-dashboard">
+
+        <div class="stats-row">
+          <div class="glass-card stat-card">
+            <div class="stat-label">💧 Soil Moisture</div>
+            <div class="stat-value green" id="latency-val">--%</div>
+            <div class="stat-sub">live sensor reading</div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-label">🌡️ Temperature</div>
+            <div class="stat-value sky" id="deploy-val">--°C</div>
+            <div class="stat-sub">ambient farm temp</div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-label">🌿 Soil Status</div>
+            <div class="stat-value earth" id="error-val">CHECKING</div>
+            <div class="stat-sub">irrigation advisory</div>
+          </div>
+        </div>
+
+        <div class="middle-row">
+          <div class="glass-card">
+            <div class="pred-header">
+              <div class="pred-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                🤖 AI Crop Risk Prediction
+              </div>
+              <div class="pred-time" id="pred-time">--:--:--</div>
+            </div>
+            <div class="pred-body" id="prediction-list"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="res-header">
+              <div class="res-title">🌾 Farm Resource Monitor</div>
+              <div class="pred-time" id="res-time">--:--:--</div>
+            </div>
+            <div class="res-body">
+              <div class="res-row">
+                <div class="res-row-top">
+                  <div class="res-row-label">💧 Soil Moisture</div>
+                  <div class="res-row-val" id="cpu-val" style="color:#00c853">--%</div>
+                </div>
+                <div class="res-track"><div class="res-fill" id="cpu-bar" style="width:0%;background:linear-gradient(90deg,#00c853,#76ff03)"></div></div>
+              </div>
+              <div class="res-row">
+                <div class="res-row-top">
+                  <div class="res-row-label">💦 Humidity</div>
+                  <div class="res-row-val" id="ram-val" style="color:#29b6f6">--%</div>
+                </div>
+                <div class="res-track"><div class="res-fill" id="ram-bar" style="width:0%;background:linear-gradient(90deg,#0288d1,#29b6f6)"></div></div>
+              </div>
+              <div class="res-row">
+                <div class="res-row-top">
+                  <div class="res-row-label">🚿 Water Flow</div>
+                  <div class="res-row-val" id="net-val" style="color:#34d399">-- L/m</div>
+                </div>
+                <div class="res-track"><div class="res-fill" id="net-bar" style="width:0%;background:linear-gradient(90deg,#059669,#10b981)"></div></div>
+              </div>
+              <div class="res-row">
+                <div class="res-row-top">
+                  <div class="res-row-label">🌱 Fertilizer Rate</div>
+                  <div class="res-row-val" id="disk-val" style="color:#fbbf24">-- kg/h</div>
+                </div>
+                <div class="res-track"><div class="res-fill" id="disk-bar" style="width:0%;background:linear-gradient(90deg,#d97706,#f59e0b)"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card terminal-wrap">
+          <div class="terminal-header">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="term-dots">
+                <div class="term-dot dot-red"></div>
+                <div class="term-dot dot-yellow"></div>
+                <div class="term-dot dot-green"></div>
+              </div>
+              <span style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;">🌾 AgriChatOps Terminal</span>
+            </div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#334155;">farmer@agrichatops · bash</div>
+          </div>
+          <div class="log-area" id="log-area"></div>
+          <div class="cmd-bar">
+            <span class="cmd-prompt">farmer@agrichatops:~#</span>
+            <input class="cmd-input" id="cmd-input" type="text" placeholder="Try /farm-status or /help ..." autocomplete="off" spellcheck="false">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#1e293b;">ENTER ↵</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ANALYTICS PANEL ══ -->
+      <div class="panel" id="panel-analytics">
+        <div class="analytics-stats">
+          <div class="glass-card a-stat">
+            <div class="a-stat-val" style="color:#76ff03" id="a-water">0L</div>
+            <div class="a-stat-label">WATER USED TODAY</div>
+          </div>
+          <div class="glass-card a-stat">
+            <div class="a-stat-val" style="color:#29b6f6" id="a-temp">--°C</div>
+            <div class="a-stat-label">AVG TEMPERATURE</div>
+          </div>
+          <div class="glass-card a-stat">
+            <div class="a-stat-val" style="color:#ffcc02" id="a-yield">85%</div>
+            <div class="a-stat-label">CROP YIELD FORECAST</div>
+          </div>
+          <div class="glass-card a-stat">
+            <div class="a-stat-val" style="color:#a78bfa" id="a-alerts">3</div>
+            <div class="a-stat-label">ALERTS TODAY</div>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="glass-card chart-card">
+            <div class="chart-title">📊 Weekly Soil Moisture (%)</div>
+            <div class="bar-chart" id="moisture-chart"></div>
+          </div>
+          <div class="glass-card chart-card">
+            <div class="chart-title">🌡️ Temperature Trend (°C)</div>
+            <div class="bar-chart" id="temp-chart"></div>
+          </div>
+          <div class="glass-card chart-card">
+            <div class="chart-title">🚿 Water Usage (Litres/day)</div>
+            <div class="bar-chart" id="water-chart"></div>
+          </div>
+          <div class="glass-card chart-card">
+            <div class="chart-title">🐛 Pest Risk Score (Weekly)</div>
+            <div class="bar-chart" id="pest-chart"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ CROP MONITOR PANEL ══ -->
+      <div class="panel" id="panel-cropmonitor">
+        <div class="crop-grid">
+          <div class="glass-card crop-card">
+            <div class="crop-icon">🌾</div>
+            <div class="crop-name">Wheat — Field A</div>
+            <div class="crop-status status-good">HEALTHY</div>
+            <div class="crop-detail">
+              Moisture: <span id="cm-m1">--%</span><br>
+              Temp: <span id="cm-t1">--°C</span><br>
+              Growth Stage: <span>Flowering</span><br>
+              Days to Harvest: <span>18 days</span>
+            </div>
+          </div>
+          <div class="glass-card crop-card">
+            <div class="crop-icon">🌽</div>
+            <div class="crop-name">Maize — Field B</div>
+            <div class="crop-status status-warn">NEEDS WATER</div>
+            <div class="crop-detail">
+              Moisture: <span id="cm-m2">--%</span><br>
+              Temp: <span id="cm-t2">--°C</span><br>
+              Growth Stage: <span>Tasseling</span><br>
+              Days to Harvest: <span>32 days</span>
+            </div>
+          </div>
+          <div class="glass-card crop-card">
+            <div class="crop-icon">🍅</div>
+            <div class="crop-name">Tomato — Field C</div>
+            <div class="crop-status status-good">HEALTHY</div>
+            <div class="crop-detail">
+              Moisture: <span id="cm-m3">--%</span><br>
+              Temp: <span id="cm-t3">--°C</span><br>
+              Growth Stage: <span>Fruiting</span><br>
+              Days to Harvest: <span>12 days</span>
+            </div>
+          </div>
+          <div class="glass-card crop-card">
+            <div class="crop-icon">🥬</div>
+            <div class="crop-name">Spinach — Field D</div>
+            <div class="crop-status status-bad">PEST ALERT</div>
+            <div class="crop-detail">
+              Moisture: <span id="cm-m4">--%</span><br>
+              Temp: <span id="cm-t4">--°C</span><br>
+              Growth Stage: <span>Leafing</span><br>
+              Days to Harvest: <span>8 days</span>
+            </div>
+          </div>
+          <div class="glass-card crop-card">
+            <div class="crop-icon">🌻</div>
+            <div class="crop-name">Sunflower — Field E</div>
+            <div class="crop-status status-good">HEALTHY</div>
+            <div class="crop-detail">
+              Moisture: <span id="cm-m5">--%</span><br>
+              Temp: <span id="cm-t5">--°C</span><br>
+              Growth Stage: <span>Budding</span><br>
+              Days to Harvest: <span>25 days</span>
+            </div>
+          </div>
+          <div class="glass-card crop-card">
+            <div class="crop-icon">🌶️</div>
+            <div class="crop-name">Chilli — Field F</div>
+            <div class="crop-status status-warn">LOW FERTILIZER</div>
+            <div class="crop-detail">
+              Moisture: <span id="cm-m6">--%</span><br>
+              Temp: <span id="cm-t6">--°C</span><br>
+              Growth Stage: <span>Ripening</span><br>
+              Days to Harvest: <span>6 days</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;margin-bottom:12px;padding:0 2px;">💧 Irrigation Zones</div>
+          <div class="zone-grid">
+            <div class="glass-card zone-card zone-active" onclick="toggleZone(this)">
+              <div class="zone-num">Z1</div>
+              <div class="zone-label">ACTIVE</div>
+            </div>
+            <div class="glass-card zone-card" onclick="toggleZone(this)">
+              <div class="zone-num">Z2</div>
+              <div class="zone-label">IDLE</div>
+            </div>
+            <div class="glass-card zone-card zone-active" onclick="toggleZone(this)">
+              <div class="zone-num">Z3</div>
+              <div class="zone-label">ACTIVE</div>
+            </div>
+            <div class="glass-card zone-card" onclick="toggleZone(this)">
+              <div class="zone-num">Z4</div>
+              <div class="zone-label">IDLE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ SETTINGS PANEL ══ -->
+      <div class="panel" id="panel-settings">
+        <div class="settings-grid">
+
+          <div class="glass-card settings-section">
+            <div class="settings-title">🌾 Farm Configuration</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Auto Irrigation</div>
+                <div class="setting-sub">Trigger when moisture &lt; 40%</div>
+              </div>
+              <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Pest Alert Notifications</div>
+                <div class="setting-sub">Alert when risk &gt; 70%</div>
+              </div>
+              <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Weather Auto-Adjust</div>
+                <div class="setting-sub">Reduce irrigation on rain forecast</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('on')"></button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Night Mode Sensors</div>
+                <div class="setting-sub">Reduce sensor frequency at night</div>
+              </div>
+              <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+            </div>
+          </div>
+
+          <div class="glass-card settings-section">
+            <div class="settings-title">⚙️ Threshold Settings</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Min Soil Moisture</div>
+                <div class="setting-sub">Trigger irrigation below this</div>
+              </div>
+              <input class="input-field" type="number" value="40" min="0" max="100"> 
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Max Temperature (°C)</div>
+                <div class="setting-sub">Send alert above this</div>
+              </div>
+              <input class="input-field" type="number" value="38" min="0" max="60">
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Pest Risk Alert (%)</div>
+                <div class="setting-sub">Trigger alert above this score</div>
+              </div>
+              <input class="input-field" type="number" value="70" min="0" max="100">
+            </div>
+            <div class="setting-row" style="border:none;padding-top:16px;">
+              <div></div>
+              <button class="save-btn" onclick="saveSettings()">💾 Save Settings</button>
+            </div>
+          </div>
+
+          <div class="glass-card settings-section">
+            <div class="settings-title">👤 Account</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Username</div>
+                <div class="setting-sub">Login credential</div>
+              </div>
+              <input class="input-field" type="text" id="new-username" placeholder="admin">
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">New Password</div>
+                <div class="setting-sub">Change login password</div>
+              </div>
+              <input class="input-field" type="password" id="new-password" placeholder="••••••">
+            </div>
+            <div class="setting-row" style="border:none;padding-top:16px;">
+              <div></div>
+              <button class="save-btn" onclick="updateProfile()">🔐 Update</button>
+            </div>
+          </div>
+
+          <div class="glass-card settings-section">
+            <div class="settings-title">📡 System Info</div>
+            <div class="setting-row">
+              <div class="setting-label">Project</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#76ff03;">AgriChatOps v1.0</div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-label">Backend</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);">Python Flask</div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-label">Database</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);">SQLite</div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-label">AI Model</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);">Risk Predictor v1</div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-label">Sensors</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#00c853;">● ONLINE</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- end panel-container -->
+  </main>
+</div>
+
+<script>
+  // ── Panel Switching ──
+  const panelTitles = {
+    dashboard:  { title: '🌱 Farm Control Center',    sub: 'AgriChatOps · Smart Agriculture Infrastructure' },
+    analytics:  { title: '📊 Farm Analytics',         sub: 'AgriChatOps · Weekly Reports & Trends' },
+    cropmonitor:{ title: '🌿 Crop Monitor',           sub: 'AgriChatOps · Live Crop & Zone Status' },
+    settings:   { title: '⚙️ Settings',               sub: 'AgriChatOps · Configuration & Account' },
+  };
+
+  function switchPanel(name, el) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    el.classList.add('active');
+    document.getElementById('panel-title').innerText = panelTitles[name].title;
+    document.getElementById('panel-sub').innerText   = panelTitles[name].sub;
+    if (name === 'analytics') renderCharts();
+    if (name === 'cropmonitor') updateCropMonitor();
+  }
+
+  // ── Crop Monitor ──
+  function updateCropMonitor() {
+    const fields = [1,2,3,4,5,6];
+    fields.forEach(i => {
+      document.getElementById('cm-m'+i).innerText = (Math.random()*60+20).toFixed(1) + '%';
+      document.getElementById('cm-t'+i).innerText = (Math.random()*15+22).toFixed(1) + '°C';
+    });
+  }
+
+  function toggleZone(el) {
+    el.classList.toggle('zone-active');
+    const lbl = el.querySelector('.zone-label');
+    lbl.innerText = el.classList.contains('zone-active') ? 'ACTIVE' : 'IDLE';
+  }
+
+  // ── Analytics Charts ──
+  function renderCharts() {
+    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+    function makeBar(id, values, color, unit) {
+      const max = Math.max(...values);
+      document.getElementById(id).innerHTML = values.map((v,i) => `
+        <div class="bar-col">
+          <div class="bar-val">${v}${unit}</div>
+          <div class="bar" style="height:${(v/max)*80}px;background:${color}"></div>
+          <div class="bar-label">${days[i]}</div>
+        </div>`).join('');
+    }
+
+    makeBar('moisture-chart', [55,62,48,70,65,58,63], 'linear-gradient(180deg,#76ff03,#00c853)', '%');
+    makeBar('temp-chart',     [28,31,33,29,35,30,27], 'linear-gradient(180deg,#ff9800,#f44336)', '°');
+    makeBar('water-chart',    [320,410,280,500,390,350,420], 'linear-gradient(180deg,#29b6f6,#0288d1)', 'L');
+    makeBar('pest-chart',     [20,35,45,30,65,50,40], 'linear-gradient(180deg,#f59e0b,#ef4444)', '%');
+
+    document.getElementById('a-water').innerText = '2.8kL';
+    document.getElementById('a-temp').innerText  = '30.4°C';
+    document.getElementById('a-yield').innerText = '87%';
+    document.getElementById('a-alerts').innerText = '3';
+  }
+
+  // ── Settings Save ──
+  function saveSettings() {
+    const btn = event.target;
+    btn.innerText = '✅ Saved!';
+    setTimeout(() => btn.innerText = '💾 Save Settings', 2000);
+  }
+
+  async function updateProfile() {
+    const username = document.getElementById('new-username').value;
+    const password = document.getElementById('new-password').value;
+    if (!username && !password) return;
+    try {
+      await fetch('/update-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const btn = event.target;
+      btn.innerText = '✅ Updated!';
+      setTimeout(() => btn.innerText = '🔐 Update', 2000);
+    } catch(e) { console.log(e); }
+  }
+
+  // ── AI Prediction ──
+  const services = [
+    { name: "Irrigation",  risk: 45, action: "Active",  color: "yellow" },
+    { name: "Soil Health", risk: 25, action: "Stable",  color: "green"  },
+    { name: "Pest Threat", risk: 60, action: "Monitor", color: "yellow" },
+    { name: "Crop Growth", risk: 20, action: "Optimal", color: "green"  },
+  ];
+  const riskColors = {
+    red:    { bar: "linear-gradient(90deg,#ef4444,#f87171)", text: "#f87171" },
+    yellow: { bar: "linear-gradient(90deg,#d97706,#fbbf24)", text: "#fbbf24" },
+    green:  { bar: "linear-gradient(90deg,#059669,#34d399)", text: "#34d399" },
+  };
+  function getColor(r) { return r>=70?"red":r>=40?"yellow":"green"; }
+
+  function updatePredictions() {
+    const list = document.getElementById('prediction-list');
+    if (!list) return;
+    document.getElementById('pred-time').innerText = new Date().toLocaleTimeString();
+    list.innerHTML = services.map(s => {
+      const c = riskColors[s.color];
+      return `<div class="service-row">
+        <div class="service-name">${s.name}</div>
+        <div class="risk-bar-wrap"><div class="risk-bar-fill" style="width:${s.risk}%;background:${c.bar}"></div></div>
+        <div class="risk-pct" style="color:${c.text}">${s.risk}%</div>
+        <div class="risk-action">${s.action}</div>
+      </div>`;
+    }).join('');
+    services.forEach(s => {
+      s.risk = Math.min(95,Math.max(5, s.risk + ((Math.random()*6-3)|0)));
+      s.color = getColor(s.risk);
+      s.action = s.risk>70?"CRITICAL":s.risk>40?"Monitor":"Stable";
+    });
+  }
+
+  async function updateMLPrediction() {
+    try {
+      const res = await fetch('/predict');
+      const data = await res.json();
+      services[0].risk = data.risk;
+      services[0].color = getColor(data.risk);
+      services[0].action = data.status;
+      updatePredictions();
+    } catch(e) {}
+  }
+
+  // ── Stats ──
+  async function updateStats() {
+    try {
+      const res = await fetch('/stats');
+      const data = await res.json();
+      document.getElementById('latency-val').innerText = data.latency;
+      document.getElementById('deploy-val').innerText  = data.deployments;
+      document.getElementById('error-val').innerText   = data.errors;
+      const moisture   = parseFloat(data.latency)||0;
+      const humidity   = data.humidity||0;
+      const waterFlow  = data.water_flow||0;
+      const fertilizer = data.fertilizer||0;
+      document.getElementById('cpu-val').innerText  = moisture+'%';
+      document.getElementById('ram-val').innerText  = humidity+'%';
+      document.getElementById('net-val').innerText  = waterFlow+' L/m';
+      document.getElementById('disk-val').innerText = fertilizer+' kg/h';
+      document.getElementById('cpu-bar').style.width  = moisture+'%';
+      document.getElementById('ram-bar').style.width  = humidity+'%';
+      document.getElementById('net-bar').style.width  = Math.min((waterFlow/50)*100,100)+'%';
+      document.getElementById('disk-bar').style.width = Math.min((fertilizer/20)*100,100)+'%';
+      document.getElementById('res-time').innerText   = new Date().toLocaleTimeString();
+    } catch(e) {}
+  }
+
+  // ── Terminal ──
+  const logArea = document.getElementById('log-area');
+  const input   = document.getElementById('cmd-input');
+  const history = []; let histIndex = -1;
+
+  function addLog(msg, type='') {
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    div.innerHTML = `<span class="log-time">[${new Date().toLocaleTimeString()}]</span><span class="log-msg ${type}">${msg}</span>`;
+    logArea.appendChild(div);
+    logArea.scrollTop = logArea.scrollHeight;
+  }
+  function addCmd(cmd) {
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    div.innerHTML = `<span class="log-time">[${new Date().toLocaleTimeString()}]</span><span class="log-prompt">farmer@agrichatops:~#</span><span class="log-msg" style="color:#e2e8f0;margin-left:6px">${cmd}</span>`;
+    logArea.appendChild(div);
+    logArea.scrollTop = logArea.scrollHeight;
+  }
+
+  input.addEventListener('keydown', async (e) => {
+    if (e.key==='ArrowUp') { if(histIndex<history.length-1)histIndex++; input.value=history[history.length-1-histIndex]||''; return; }
+    if (e.key==='ArrowDown') { if(histIndex>0)histIndex--; input.value=history[history.length-1-histIndex]||''; return; }
+    if (e.key!=='Enter') return;
+    const cmd = input.value.trim();
+    if (!cmd) return;
+    history.push(cmd); histIndex=-1; input.value='';
+    addCmd(cmd);
+    try {
+      const res  = await fetch('/execute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:cmd})});
+      const data = await res.json();
+      const msg  = data.response||'No response.';
+      const type = msg.includes('✅')?'success':msg.includes('❌')?'error':msg.includes('⚠')?'warn':msg.includes('🚨')?'error':msg.includes('REPORT')||msg.includes('---')?'system':'';
+      addLog(msg, type);
+    } catch(err) { addLog('❌ Connection error: '+err.message,'error'); }
+  });
+
+  // ── Init ──
+  updatePredictions();
+  updateStats();
+  updateMLPrediction();
+  setInterval(updatePredictions, 5000);
+  setInterval(updateMLPrediction, 6000);
+  setInterval(updateStats, 3000);
+  addLog('🌾 AgriChatOps system initialized.', 'info');
+  addLog('✅ All farm sensors online. Type /help to see commands.', 'success');
+  addLog('💡 Try: /farm-status · /pest-risk · /weather-alert', 'info');
+</script>
+</body>
+</html>
